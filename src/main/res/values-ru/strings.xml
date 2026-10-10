@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="open_settings">Доступ к медиа</string>
+    <string name="show_card">Показать на приборке</string>
+    <string name="hide_card">Скрыть с приборки</string>
+    <string name="no_track">Нет трека от разрешённых приложений</string>
+    <string name="playing">играет</string>
+    <string name="paused">пауза</string>
+    <string name="yes">да</string>
+    <string name="no">нет</string>
+    <string name="config_external">внешний</string>
+    <string name="config_bundled">встроенный</string>
+    <string name="status_format">Доступ к медиа: %1$s\nСервис приборки: %2$s\nКонфиг: %3$s (%4$s)</string>
+</resources>

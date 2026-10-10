@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Voboost Cluster Media</string>
+    <string name="open_settings">Media access</string>
+    <string name="show_card">Show on cluster</string>
+    <string name="hide_card">Hide from cluster</string>
+    <string name="no_track">No track from allowed apps</string>
+    <string name="playing">playing</string>
+    <string name="paused">paused</string>
+    <string name="yes">yes</string>
+    <string name="no">no</string>
+    <string name="config_external">external</string>
+    <string name="config_bundled">bundled</string>
+    <string name="screen_navi_description">Reads turn hints of navigation apps open on screen and shows them on the cluster</string>
+    <string name="status_format">Media access: %1$s\nCluster service: %2$s\nConfig: %3$s (%4$s)</string>
+</resources>

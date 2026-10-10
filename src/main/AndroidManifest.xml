@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Cover art given only as http(s) URI -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Is the navigation app running before moving it to the cluster; app op granted over adb -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Started by com.qinggan.cluster on the "Cluster-Media-Display" virtual display -->
+        <activity
+            android:name=".ui.ClusterCardActivity"
+            android:allowEmbedded="true"
+            android:configChanges="fontScale|layoutDirection|screenSize|smallestScreenSize|screenLayout|uiMode|orientation|navigation|keyboardHidden|keyboard|locale"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="ru.voboost.clustermedia.cluster"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+            <intent-filter>
+                <category android:name="qg.car.cluster.MEDIA" />
+            </intent-filter>
+        </activity>
+
+        <!-- Access to other apps' media sessions; enable with:
+             adb shell cmd notification allow_listener ru.voboost.clustermedia/.media.MediaListenerService -->
+        <service
+            android:name=".media.MediaListenerService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Manual testing over adb: SHOW_CARD / HIDE_CARD / RESEND -->
+        <!-- Ruler for measuring the visible part of a cluster display, started by the cluster service -->
+        <activity
+            android:name=".ui.CalibrationActivity"
+            android:allowEmbedded="true"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="ru.voboost.clustermedia.calibration"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
+        <!-- Turn hints from the screen of an open navigation app (its notification has none then) -->
+        <service
+            android:name=".navi.ScreenNaviService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/screen_navi_service" />
+        </service>
+
+        <receiver
+            android:name=".cluster.DebugCommandReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="ru.voboost.clustermedia.SHOW_CARD" />
+                <action android:name="ru.voboost.clustermedia.HIDE_CARD" />
+                <action android:name="ru.voboost.clustermedia.RESEND" />
+                <action android:name="ru.voboost.clustermedia.NAVI_TEST" />
+                <action android:name="ru.voboost.clustermedia.NAVI_OFF" />
+                <action android:name="ru.voboost.clustermedia.APP_TO_CLUSTER" />
+                <action android:name="ru.voboost.clustermedia.APP_TO_MAIN" />
+                <action android:name="ru.voboost.clustermedia.CALIBRATE" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>

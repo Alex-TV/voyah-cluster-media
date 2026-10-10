@@ -1,0 +1,92 @@
+{
+    "packages": [
+        "ru.yandex.music",
+        "com.yandex.music",
+        "ru.mts.music.android",
+        "com.zvooq.openplay",
+        "com.vkontakte.android",
+        "com.uma.musicvk",
+        "com.spotify.music",
+        "com.google.android.apps.youtube.music"
+    ],
+    "text": {
+        "enabled": true,
+        "source_type": "NetworkMusic"
+    },
+    "cover": {
+        "enabled": true
+    },
+    "notification_log": {
+        "enabled": true,
+        "packages": [
+            "ru.yandex.yandexmaps",
+            "ru.yandex.yandexnavi",
+            "com.google.android.apps.maps"
+        ]
+    },
+    "navi": {
+        "enabled": true,
+        "unknown_icon": 1,
+        "cluster_app": "ru.yandex.yandexmaps",
+        "apps": [
+            {
+                "package": "ru.yandex.yandexmaps",
+                "maneuver_view": "nextManeuverViewTinted",
+                "distance": "android.title",
+                "road": "android.text",
+                "icons": {
+                    "context_ra_forward": 1,
+                    "context_ra_take_right": 2,
+                    "context_ra_turn_right": 3,
+                    "context_ra_hard_turn_right": 4,
+                    "context_ra_turn_back_left": 5,
+                    "context_ra_hard_turn_left": 6,
+                    "context_ra_turn_left": 7,
+                    "context_ra_take_left": 8,
+                    "context_ra_in_circular_movement": 9,
+                    "context_ra_out_circular_movement": 10,
+                    "context_ra_exit_left": 18,
+                    "context_ra_exit_right": 19,
+                    "context_ra_finish": 24,
+                    "context_ra_boardferry": 29,
+                    "context_ra_turn_back_right": 100
+                },
+                "screen": {
+                    "maneuver_image": "image_maneuverballoon_maneuver",
+                    "distance": "text_maneuverballoon_distance",
+                    "unit": "text_maneuverballoon_metrics",
+                    "road": "text_nextstreet"
+                }
+            },
+            {
+                "package": "ru.yandex.yandexnavi",
+                "maneuver_view": "nextManeuverViewTinted",
+                "distance": "android.title",
+                "road": "android.text",
+                "icons": {
+                    "context_ra_forward": 1,
+                    "context_ra_take_right": 2,
+                    "context_ra_turn_right": 3,
+                    "context_ra_hard_turn_right": 4,
+                    "context_ra_turn_back_left": 5,
+                    "context_ra_hard_turn_left": 6,
+                    "context_ra_turn_left": 7,
+                    "context_ra_take_left": 8,
+                    "context_ra_in_circular_movement": 9,
+                    "context_ra_out_circular_movement": 10,
+                    "context_ra_exit_left": 18,
+                    "context_ra_exit_right": 19,
+                    "context_ra_finish": 24,
+                    "context_ra_boardferry": 29,
+                    "context_ra_turn_back_right": 100
+                },
+                "screen": {
+                    "maneuver_image": "image_maneuverballoon_maneuver",
+                    "distance": "text_maneuverballoon_distance",
+                    "unit": "text_maneuverballoon_metrics",
+                    "road": "text_nextstreet"
+                }
+            }
+        ]
+    }
+}

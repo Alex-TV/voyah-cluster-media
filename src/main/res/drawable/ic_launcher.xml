@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Music note on a gauge-like ring -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF1E3A5F"
+        android:pathData="M12,1a11,11 0,1 0,0.001 0z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,5v8.55C11.53,13.21 10.97,13 10.36,13 8.5,13 7,14.5 7,16.36s1.5,3.36 3.36,3.36 3.36,-1.5 3.36,-3.36V8h3.28V5H12z" />
+</vector>
