@@ -19,7 +19,17 @@ class NaviDisplayController(
         object MoveToMain : Action()
     }
 
-    private var openCategory: String? = null
+    /** Navigation window open on the cluster; null if none. */
+    var openCategory: String? = null
+        private set
+
+    /**
+     * The app is seen on display [displayName] (null: not found) while a navigation window is open: if that is a
+     * head unit display, the app was opened there (launcher button) and the cluster shows its last frame.
+     * Returns the window to close so the cluster goes back to its default view; null to keep it.
+     */
+    fun windowToClose(displayName: String?): String? =
+        openCategory?.takeIf { displayName != null && !displayName.startsWith(CLUSTER_DISPLAY_PREFIX) }
 
     /** Presentation request from the cluster. */
     fun onPresentation(
@@ -46,5 +56,6 @@ class NaviDisplayController(
 
     private companion object {
         val NAVI_WINDOWS = setOf(ClusterCategories.NAVI_FULL, ClusterCategories.NAVI_SMALL)
+        const val CLUSTER_DISPLAY_PREFIX = "Cluster-"
     }
 }

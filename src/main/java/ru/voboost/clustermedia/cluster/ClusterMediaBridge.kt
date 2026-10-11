@@ -32,6 +32,10 @@ object ClusterMediaBridge : ClusterClient.Listener {
     private const val APP_READY_DELAY_MS = 1500L
     private const val MOVE_BACK_DELAY_MS = 1000L
     private const val CLUSTER_DISPLAY_PREFIX = "Cluster-"
+
+    // The app needs a moment to move to the cluster display before its display is checked
+    private const val NAVI_APP_CHECK_DELAY_MS = 3000L
+    private const val NAVI_APP_CHECK_INTERVAL_MS = 1000L
     private val NAVI_WINDOWS = setOf(ClusterCategories.NAVI_FULL, ClusterCategories.NAVI_SMALL)
 
     private val thread = HandlerThread("cluster-media").apply { start() }
@@ -260,9 +264,14 @@ object ClusterMediaBridge : ClusterClient.Listener {
             is NaviDisplayController.Action.MoveToCluster -> {
                 handler.removeCallbacks(moveNaviAppBack)
                 moveNaviAppToCluster(action.category)
+                handler.removeCallbacks(checkNaviApp)
+                handler.postDelayed(checkNaviApp, NAVI_APP_CHECK_DELAY_MS)
             }
             // Switching the cluster view may reopen a navigation window right away: no back and forth
-            NaviDisplayController.Action.MoveToMain -> handler.postDelayed(moveNaviAppBack, MOVE_BACK_DELAY_MS)
+            NaviDisplayController.Action.MoveToMain -> {
+                handler.removeCallbacks(checkNaviApp)
+                handler.postDelayed(moveNaviAppBack, MOVE_BACK_DELAY_MS)
+            }
             null -> {}
         }
     }
@@ -272,6 +281,26 @@ object ClusterMediaBridge : ClusterClient.Listener {
             val display = naviAppReturn ?: return@Runnable
             naviAppReturn = null
             moveAppTo(config.naviClusterApp, display)
+        }
+
+    // The launcher side panel opens the app on the head unit screen while it is shown on the cluster: the cluster
+    // keeps its last frame. Close the navigation window like Baidu does on its "slide back" gesture; the app
+    // stays where it was opened
+    private val checkNaviApp: Runnable =
+        Runnable {
+            val context = appContext ?: return@Runnable
+            if (naviAppReturn == null || !ScreenNaviService.isAvailable) return@Runnable
+            val id = ScreenNaviService.displayOf(config.naviClusterApp)
+            val name = id?.let { context.getSystemService(DisplayManager::class.java)?.getDisplay(it)?.name }
+            val category = naviDisplay.windowToClose(name)
+            if (category == null) {
+                handler.postDelayed(checkNaviApp, NAVI_APP_CHECK_INTERVAL_MS)
+                return@Runnable
+            }
+            Log.i(TAG, "${config.naviClusterApp} opened on display $id, closing $category")
+            naviAppReturn = null
+            client?.requestPresentation(category, ClusterCategories.PRESENTATION_CLOSE)
+                ?.onFailure { Log.e(TAG, "requestPresentation failed", it) }
         }
 
     /** Pending [ClusterClient.notifyReadyToShow] for navigation windows by category. */
@@ -390,6 +419,7 @@ object ClusterMediaBridge : ClusterClient.Listener {
 
     private fun stopInternal() {
         cancelNaviReady(null)
+        handler.removeCallbacks(checkNaviApp)
         TrackRepository.removeListener(trackListener)
         appContext?.let { context -> runCatching { context.unregisterReceiver(themeReceiver) } }
         client?.stop()

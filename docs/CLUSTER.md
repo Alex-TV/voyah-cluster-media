@@ -20,6 +20,10 @@ check the caller package for most calls. Transaction codes (`IBinder.FIRST_CALL_
 | 10 | `updateNaviInfo(NaviInfo)` | turn-by-turn hint |
 | 18 / 19 | `registerCallback` / `unregisterCallback` | events from the cluster |
 
+`ClusterState` and the AIDL stubs are in `/system/framework/QGAPI.jar` (decompiled from the extracted firmware
+`MM/6.11.1/system_extracted`). Callback codes (`FIRST_CALL_TRANSACTION + n`): 0 `setClusterConnect`,
+1 `setClusterActivityState`, 2 `setPresentationState`, 3 `setClusterStateChanged(concern, ClusterState, value)`.
+
 Never call requestExtractLog, requestUpgrade, switchToRecoveryMode, restoreFactory, factoryUpgrade or
 requestFactoryMode (stock `TRANSACTION_*` 13, 15, 16, 17, 18, 21).
 
@@ -38,6 +42,13 @@ SurfaceViews of its own activity on the physical cluster display:
 Only the owner may start activities on a private display, so other apps go through `startClusterActivity`
 (the service starts them with its own identity). Display ids change when the service restarts: look displays up
 by name (`dumpsys display`).
+
+### Cluster theme
+
+`THEM_MODE` (1 simple, 2 classic, 4 white, 5 golden) changes not only in the cluster settings: the head unit
+settings switch it together with the head unit theme (`Setting-ThemeUtils: syncThemeToCluster`, e.g. light head
+unit theme -> white cluster theme). The change comes as `setClusterStateChanged(THEM_MODE)`; the card window is
+moved and the card redrawn at once, not only on the next window open.
 
 ### Presentation handshake
 
@@ -66,6 +77,10 @@ on that and on every `MEDIA_SMALL` open.
 
 The stock semibold font (DFP King Gothic GB) has full-width Cyrillic glyphs, so Cyrillic titles use
 `sans-serif-medium`.
+
+The simple layout shows the progress as a ring (`CircleProgressView.setPercent`); white, classic and golden have a
+`ProgressBar` with `music_tv_play_time` / `music_tv_total_time` ("mm:ss", "hh:mm:ss" from one hour, like
+`Tools.convertMinutes` of the stock card).
 
 ## Turn-by-turn hints
 
@@ -106,6 +121,16 @@ moved back after 1 s (switching full <-> small keeps it there) with a single `st
   the app on the invisible display).
 - The app keeps running on the head unit; the cluster only receives the picture. No touch input there.
 
+`notifyReadyToShow` for the navigation window is sent 1.5 s after the app start (no callback when it is drawn).
+It is cancelled when that window closes or another one opens: a late call switches the cluster back to the
+navigation surface, and after a quick navigation -> media switch the last map frame stayed instead of the card.
+
+The launcher side panel opens the app on the head unit screen while it is on the cluster; the cluster then keeps
+its last frame. When the app shows up on a head unit display while a navigation window is open, the window is
+closed with `requestPresentation(category, 2)` (cluster cmd 0x60 off, the same as Baidu's "slide back" gesture,
+`FlavorFingerSlidingScreenController`) and the cluster goes back to its default view; the app stays where it was
+opened.
+
 ### Day / night colors
 
 The cluster draws its navigation view in day or night colors by `setClusterState(NAVI_SHOW_THEM, 1 day / 2 night)`
@@ -114,6 +139,36 @@ The cluster draws its navigation view in day or night colors by `setClusterState
 with the theme "follow system" it uses `persist.sys.qg.currenttheme`: `simple` (light) -> day, anything else
 (`default`, `golden`...) -> night. We send the same from that property on every navigation window open, on
 connect and on `action.qg.theme.changed` (broadcast of the settings app after the property is written). The map picture itself is still drawn by the navigation app with its own theme.
+
+### Size and position of the app (voboost-script `app-viewport-mod`)
+
+The Frida agent `app-viewport-mod` (voboost-script, in `system_server`) hooks `ActivityRecord.onDisplayChanged` and
+sets `mSizeCompatBounds` / `mSizeCompatScale` of the apps listed in `/data/local/tmp/voboost/apps-viewport-config.json`
+(Yandex Maps: bounds from 145,45 = launcher side panel and status bar, scale 1.3). Bottom 530 while the head unit
+screen is lowered (`persist.qg.canbus.bcm_screenAutoLiftFdb` = 1), 720 when raised (2).
+
+Found on 2026-10-11: the old agent treated every display other than 0 as the second screen, so the map on the
+cluster also got the 145,45 offset and scale 1.3; and it set the bounds only on a display change, so after waking
+up with the screen still lowered the map stayed cut at 530 on the cluster and on the head unit
+(`dumpsys activity activities` shows `mSizeCompatScale=1.3 mSizeCompatBounds=Rect(145, 45 - 1920, 530)`).
+The reworked agent gives the app the whole `Cluster-*` display unless the app config has
+`"cluster": {"bounds": [l, t, r, b], "scale": 1.0, "dpi": 160}` (reread on every display change), and re-applies
+the bounds when the screen lift state changes. That replaces `wm size` for fitting the map into the visible part
+of the cluster: bounds can also shift it. DPI is set through the requested override configuration; the old
+agent changed `getConfiguration()`, which is rebuilt from the display, so its DPI never reached the app.
+
+- `bounds` is the window on the display, `scale` stretches the picture the app draws at `bounds / scale`
+  (blurry), `dpi` makes the app draw everything bigger (sharp, less fits).
+- The hook on `ActivityRecord.onDisplayChanged` runs only on the first attach: on task moves between displays
+  the system method runs (its `onDisplayChanged setFocusedApp` log) but the hook does not, most likely the JIT
+  inlined it into `WindowContainer.onDisplayChanged`. So the agent tracks the activities of configured apps and
+  checks their display.
+- Bounds smaller than the display make the system add a letterbox. Its touch interceptors are registered on the
+  display where it was created (`new InputWindowHandle(null, win.getDisplayId())`, created once): after a move
+  to the cluster they ate touches of the head unit screen (launcher side panel, left third). The agent removes
+  the letterbox on a display change (`destroy()` + `mLetterbox = null`, as the system does); it is created again.
+- Measured from a photo (parked, charging view): the cluster shows the navigation display 1:1, the map is
+  visible from x≈450 to x≈1495 and down to y≈655. Tuned config: `"bounds": [410, 0, 1510, 650], "scale": 1.3`.
 
 ### Visible area experiments
 
@@ -135,3 +190,12 @@ itself not being centered. Narrowing can't add an offset; possible next steps:
   wanted size in a SurfaceView at the wanted offset, the app started on that display (owner may launch there).
 
 The bottom ~100 px are always under the cluster status bar. `wm size` overrides are reset by `install.bat`.
+These experiments were made with the old viewport agent active (offset 145,45 and scale 1.3 on the cluster), which
+likely explains the shifted look.
+
+## Debugging on the car
+
+- The logcat ring buffer keeps only ~5 minutes. Persistent logs: `/logcache/log` (`logcat.log*`, older ones in
+  `tar_logcat.log.NN.tar.tgz`; on Windows extract with `tar --force-local`).
+- The physical cluster picture: `adb exec-out screencap -p -d <id>` with the id from
+  `dumpsys SurfaceFlinger --display-id` (the 1920x720 one showing the cluster, 4 on this car).

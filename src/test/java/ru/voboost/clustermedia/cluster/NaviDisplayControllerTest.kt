@@ -34,4 +34,25 @@ class NaviDisplayControllerTest {
         assertNull(controller.onPresentation(ClusterCategories.MEDIA_SMALL, open))
         assertNull(NaviDisplayController("").onPresentation(ClusterCategories.NAVI_FULL, open))
     }
+
+    @Test
+    fun closesOpenWindowWhenAppIsOnHeadUnitScreen() {
+        controller.onPresentation(ClusterCategories.NAVI_FULL, open)
+        assertEquals(ClusterCategories.NAVI_FULL, controller.windowToClose("Built-in Screen"))
+    }
+
+    @Test
+    fun keepsWindowWhileAppIsOnClusterOrNotFound() {
+        controller.onPresentation(ClusterCategories.NAVI_SMALL, open)
+        assertNull(controller.windowToClose("Cluster-Navi-Display"))
+        assertNull(controller.windowToClose(null))
+    }
+
+    @Test
+    fun nothingToCloseWithoutOpenWindow() {
+        assertNull(controller.windowToClose("Built-in Screen"))
+        controller.onPresentation(ClusterCategories.NAVI_FULL, open)
+        controller.onPresentation(ClusterCategories.NAVI_FULL, close)
+        assertNull(controller.windowToClose("Built-in Screen"))
+    }
 }
