@@ -56,6 +56,7 @@ class ClusterClient(
         private const val TX_START_CLUSTER_ACTIVITY = IBinder.FIRST_CALL_TRANSACTION + 1
         private const val TX_REQUEST_PRESENTATION = IBinder.FIRST_CALL_TRANSACTION + 3
         private const val TX_NOTIFY_READY_TO_SHOW = IBinder.FIRST_CALL_TRANSACTION + 4
+        private const val TX_SET_CLUSTER_STATE = IBinder.FIRST_CALL_TRANSACTION + 5
         private const val TX_GET_CLUSTER_STATE = IBinder.FIRST_CALL_TRANSACTION + 6
         private const val TX_UPDATE_MEDIA_SRC_INFO = IBinder.FIRST_CALL_TRANSACTION + 7
         private const val TX_UPDATE_NAVI_INFO = IBinder.FIRST_CALL_TRANSACTION + 10
@@ -208,6 +209,18 @@ class ClusterClient(
 
     /** Tells the cluster that our activity is drawn and can be shown. */
     fun notifyReadyToShow(category: String): Result<Unit> = transact(TX_NOTIFY_READY_TO_SHOW) { it.writeString(category) }
+
+    /** Changes a cluster setting; [stateOrdinal] is the ordinal of com.qinggan.cluster.ClusterState. */
+    fun setClusterState(
+        stateOrdinal: Int,
+        value: Int,
+    ): Result<Unit> =
+        transact(TX_SET_CLUSTER_STATE) {
+            it.writeInt(1)
+            it.writeInt(stateOrdinal)
+            it.writeInt(0) // value of the enum constant, ignored by the service
+            it.writeInt(value)
+        }
 
     /** Reads a cluster setting; [stateOrdinal] is the ordinal of com.qinggan.cluster.ClusterState. */
     fun getClusterState(stateOrdinal: Int): Result<Int> =

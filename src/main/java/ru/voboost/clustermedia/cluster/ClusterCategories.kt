@@ -21,6 +21,13 @@ object ClusterCategories {
     /** Ordinal of ClusterState.THEM_MODE: cluster theme (1 simple, 2 classic, 4 white, 5 golden). */
     const val STATE_THEME_MODE = 8
 
+    /** Ordinal of ClusterState.NAVI_SHOW_THEM: colors of the cluster navigation view ([NAVI_THEME_DAY] or [NAVI_THEME_NIGHT]). */
+    const val STATE_NAVI_THEME = 15
+
+    /** [STATE_NAVI_THEME] values, as the stock Baidu navigation sends them. */
+    const val NAVI_THEME_DAY = 1
+    const val NAVI_THEME_NIGHT = 2
+
     /** Bundle key of [com.qinggan.cluster.ClusterActivityState]: launch options are set, display exists. */
     const val KEY_VISIBLE = "com.qg:activityState.visible"
 }

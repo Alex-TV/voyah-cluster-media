@@ -1,9 +1,11 @@
 package ru.voboost.clustermedia.cluster
 
 import android.app.ActivityOptions
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.Handler
@@ -30,6 +32,7 @@ object ClusterMediaBridge : ClusterClient.Listener {
     private const val APP_READY_DELAY_MS = 1500L
     private const val MOVE_BACK_DELAY_MS = 1000L
     private const val CLUSTER_DISPLAY_PREFIX = "Cluster-"
+    private val NAVI_WINDOWS = setOf(ClusterCategories.NAVI_FULL, ClusterCategories.NAVI_SMALL)
 
     private val thread = HandlerThread("cluster-media").apply { start() }
     private val handler = Handler(thread.looper)
@@ -58,6 +61,18 @@ object ClusterMediaBridge : ClusterClient.Listener {
 
     private val trackListener: (TrackInfo?) -> Unit = { newTrack -> handler.post { onTrack(newTrack) } }
 
+    // Sent by the head unit settings after the theme property is written
+    private val themeReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                Log.i(TAG, "Head unit theme changed")
+                updateNaviTheme()
+            }
+        }
+
     /** Starts mirroring with [config]; restarts if already running. */
     fun start(
         context: Context,
@@ -72,6 +87,7 @@ object ClusterMediaBridge : ClusterClient.Listener {
             naviDisplay = NaviDisplayController(config.naviClusterApp)
             client = ClusterClient(context.applicationContext, handler, this).also { it.start() }
             TrackRepository.addListener(trackListener)
+            appContext?.registerReceiver(themeReceiver, IntentFilter(HeadUnitTheme.ACTION_CHANGED), null, handler)
             status = "connecting"
         }
     }
@@ -168,6 +184,7 @@ object ClusterMediaBridge : ClusterClient.Listener {
     override fun onServiceConnected() {
         status = "connected"
         updateCardWindow()
+        updateNaviTheme()
         perform(cover.onServiceConnection())
         sendText(force = true)
         sendNaviInternal()
@@ -182,6 +199,7 @@ object ClusterMediaBridge : ClusterClient.Listener {
     override fun onClusterConnect(connected: Boolean) {
         Log.i(TAG, "Cluster link: $connected")
         if (connected) {
+            updateNaviTheme()
             sendText(force = true)
             sendNaviInternal()
         }
@@ -201,7 +219,10 @@ object ClusterMediaBridge : ClusterClient.Listener {
         state: Int,
     ) {
         Log.i(TAG, "Presentation request $category: $state")
-        if (state == ClusterCategories.PRESENTATION_OPEN) updateCardWindow()
+        if (state == ClusterCategories.PRESENTATION_OPEN) {
+            updateCardWindow()
+            if (category in NAVI_WINDOWS) updateNaviTheme()
+        }
         perform(cover.onPresentation(category, state))
         when (val action = naviDisplay.onPresentation(category, state)) {
             is NaviDisplayController.Action.MoveToCluster -> {
@@ -277,6 +298,16 @@ object ClusterMediaBridge : ClusterClient.Listener {
             }?.onFailure { Log.e(TAG, "getClusterState failed", it) }
     }
 
+    // The cluster draws its navigation view in day colors unless told otherwise (stock Baidu sends it on map load):
+    // follow the head unit theme, whatever app draws the map
+    private fun updateNaviTheme() {
+        val theme = HeadUnitTheme.currentNaviTheme() ?: return
+        client
+            ?.setClusterState(ClusterCategories.STATE_NAVI_THEME, theme)
+            ?.onSuccess { Log.i(TAG, "Navi theme $theme") }
+            ?.onFailure { Log.e(TAG, "setClusterState failed", it) }
+    }
+
     private fun sendNaviInternal() {
         val turn = navi ?: return
         val client = client ?: return
@@ -318,6 +349,7 @@ object ClusterMediaBridge : ClusterClient.Listener {
 
     private fun stopInternal() {
         TrackRepository.removeListener(trackListener)
+        appContext?.let { context -> runCatching { context.unregisterReceiver(themeReceiver) } }
         client?.stop()
         client = null
         sentTrack = null

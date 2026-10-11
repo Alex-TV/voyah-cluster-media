@@ -14,6 +14,7 @@ check the caller package for most calls. Transaction codes (`IBinder.FIRST_CALL_
 | 1 | `startClusterActivity(Intent)` | start an activity on the cluster display of the intent category |
 | 3 | `requestPresentation(category, state)` | debug SHOW_CARD / HIDE_CARD |
 | 4 | `notifyReadyToShow(category)` | answer to a presentation request |
+| 5 | `setClusterState(ClusterState, int)` | navigation view theme (`NAVI_SHOW_THEM`, ordinal 15) |
 | 6 | `getClusterState(ClusterState)` | cluster theme (`THEM_MODE`, ordinal 8) |
 | 7 | `updateMediaSrcInfo(MediaSrcInfo)` | track text on the native media card |
 | 10 | `updateNaviInfo(NaviInfo)` | turn-by-turn hint |
@@ -104,6 +105,15 @@ moved back after 1 s (switching full <-> small keeps it there) with a single `st
   at all and left the app on the cluster display (the launcher side panel then seemed dead: its buttons opened
   the app on the invisible display).
 - The app keeps running on the head unit; the cluster only receives the picture. No touch input there.
+
+### Day / night colors
+
+The cluster draws its navigation view in day or night colors by `setClusterState(NAVI_SHOW_THEM, 1 day / 2 night)`
+(`ClusterState` is in `/system/framework/QGAPI.jar`). The stock Baidu navigation (`dueros`,
+`InstrumentClusterActivity.setSystemDayNight`) sends it when its cluster map loads and when its map theme changes;
+with the theme "follow system" it uses `persist.sys.qg.currenttheme`: `simple` (light) -> day, anything else
+(`default`, `golden`...) -> night. We send the same from that property on every navigation window open, on
+connect and on `action.qg.theme.changed` (broadcast of the settings app after the property is written). The map picture itself is still drawn by the navigation app with its own theme.
 
 ### Visible area experiments
 
