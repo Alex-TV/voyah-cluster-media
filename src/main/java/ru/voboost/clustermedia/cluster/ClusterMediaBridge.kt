@@ -10,6 +10,7 @@ import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemClock
 import android.util.Log
 import android.view.Display
 import com.qinggan.cluster.info.MediaSrcType
@@ -35,7 +36,9 @@ object ClusterMediaBridge : ClusterClient.Listener {
 
     // The app needs a moment to move to the cluster display before its display is checked
     private const val NAVI_APP_CHECK_DELAY_MS = 3000L
-    private const val NAVI_APP_CHECK_INTERVAL_MS = 1000L
+
+    // The check runs on window changes; this one only backs up a missed event (remove after real use)
+    private const val NAVI_APP_FALLBACK_CHECK_MS = 10_000L
     private val NAVI_WINDOWS = setOf(ClusterCategories.NAVI_FULL, ClusterCategories.NAVI_SMALL)
 
     private val thread = HandlerThread("cluster-media").apply { start() }
@@ -264,12 +267,11 @@ object ClusterMediaBridge : ClusterClient.Listener {
             is NaviDisplayController.Action.MoveToCluster -> {
                 handler.removeCallbacks(moveNaviAppBack)
                 moveNaviAppToCluster(action.category)
-                handler.removeCallbacks(checkNaviApp)
-                handler.postDelayed(checkNaviApp, NAVI_APP_CHECK_DELAY_MS)
+                watchNaviApp()
             }
             // Switching the cluster view may reopen a navigation window right away: no back and forth
             NaviDisplayController.Action.MoveToMain -> {
-                handler.removeCallbacks(checkNaviApp)
+                stopWatchingNaviApp()
                 handler.postDelayed(moveNaviAppBack, MOVE_BACK_DELAY_MS)
             }
             null -> {}
@@ -288,20 +290,38 @@ object ClusterMediaBridge : ClusterClient.Listener {
     // stays where it was opened
     private val checkNaviApp: Runnable =
         Runnable {
+            handler.removeCallbacks(checkNaviApp)
             val context = appContext ?: return@Runnable
             if (naviAppReturn == null || !ScreenNaviService.isAvailable) return@Runnable
+            // Right after the move request the app is still on the head unit screen
+            if (SystemClock.uptimeMillis() < naviAppCheckFrom) return@Runnable
             val id = ScreenNaviService.displayOf(config.naviClusterApp)
             val name = id?.let { context.getSystemService(DisplayManager::class.java)?.getDisplay(it)?.name }
             val category = naviDisplay.windowToClose(name)
             if (category == null) {
-                handler.postDelayed(checkNaviApp, NAVI_APP_CHECK_INTERVAL_MS)
+                handler.postDelayed(checkNaviApp, NAVI_APP_FALLBACK_CHECK_MS)
                 return@Runnable
             }
             Log.i(TAG, "${config.naviClusterApp} opened on display $id, closing $category")
+            stopWatchingNaviApp()
             naviAppReturn = null
             client?.requestPresentation(category, ClusterCategories.PRESENTATION_CLOSE)
                 ?.onFailure { Log.e(TAG, "requestPresentation failed", it) }
         }
+
+    private var naviAppCheckFrom = 0L
+
+    private fun watchNaviApp() {
+        naviAppCheckFrom = SystemClock.uptimeMillis() + NAVI_APP_CHECK_DELAY_MS
+        ScreenNaviService.onWindowsChanged = { handler.post(checkNaviApp) }
+        handler.removeCallbacks(checkNaviApp)
+        handler.postDelayed(checkNaviApp, NAVI_APP_CHECK_DELAY_MS)
+    }
+
+    private fun stopWatchingNaviApp() {
+        ScreenNaviService.onWindowsChanged = null
+        handler.removeCallbacks(checkNaviApp)
+    }
 
     /** Pending [ClusterClient.notifyReadyToShow] for navigation windows by category. */
     private val naviReady = mutableMapOf<String, Runnable>()
@@ -419,7 +439,7 @@ object ClusterMediaBridge : ClusterClient.Listener {
 
     private fun stopInternal() {
         cancelNaviReady(null)
-        handler.removeCallbacks(checkNaviApp)
+        stopWatchingNaviApp()
         TrackRepository.removeListener(trackListener)
         appContext?.let { context -> runCatching { context.unregisterReceiver(themeReceiver) } }
         client?.stop()

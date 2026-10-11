@@ -126,7 +126,9 @@ It is cancelled when that window closes or another one opens: a late call switch
 navigation surface, and after a quick navigation -> media switch the last map frame stayed instead of the card.
 
 The launcher side panel opens the app on the head unit screen while it is on the cluster; the cluster then keeps
-its last frame. When the app shows up on a head unit display while a navigation window is open, the window is
+its last frame. Checked on window changes of the accessibility service (`TYPE_WINDOWS_CHANGED`) from 3 s after the move to the
+cluster, plus a fallback check every 10 s. When the app shows up on a head unit display while a navigation window
+is open, the window is
 closed with `requestPresentation(category, 2)` (cluster cmd 0x60 off, the same as Baidu's "slide back" gesture,
 `FlavorFingerSlidingScreenController`) and the cluster goes back to its default view; the app stays where it was
 opened.
@@ -159,10 +161,14 @@ agent changed `getConfiguration()`, which is rebuilt from the display, so its DP
 
 - `bounds` is the window on the display, `scale` stretches the picture the app draws at `bounds / scale`
   (blurry), `dpi` makes the app draw everything bigger (sharp, less fits).
-- The hook on `ActivityRecord.onDisplayChanged` runs only on the first attach: on task moves between displays
-  the system method runs (its `onDisplayChanged setFocusedApp` log) but the hook does not, most likely the JIT
-  inlined it into `WindowContainer.onDisplayChanged`. So the agent tracks the activities of configured apps and
-  checks their display.
+- On task moves between displays the firmware part of `ActivityRecord.onDisplayChanged` (focus to the stack
+  behind) throws: `IllegalStateException: Failed to find a stack behind stack` on a move to a cluster display,
+  `NullPointerException` in `moveFocusableActivityToTop` on the move back. The agent always swallowed it, and
+  its settings, applied after the original call in the same `try`, were skipped: the app kept the bounds of
+  its first display. Now the exception is only logged and the settings are applied right after the move.
+- The screen lift comes as broadcast `action.qg.layout.changed` (extra `type`: 1 lowered, 2 raised, sent by
+  `ScreenLiftUtils.notifyScreenLift` at the end of the animation); the agent registers a receiver in
+  `system_server`. A check every 10 s backs up missed events (remove after real use).
 - Bounds smaller than the display make the system add a letterbox. Its touch interceptors are registered on the
   display where it was created (`new InputWindowHandle(null, win.getDisplayId())`, created once): after a move
   to the cluster they ate touches of the head unit screen (launcher side panel, left third). The agent removes
@@ -195,6 +201,10 @@ likely explains the shifted look.
 
 ## Debugging on the car
 
+- Agent output: `voboost.bin` on the car (not in a repository) writes the output of each `frida-inject` to
+  `/data/local/tmp/voboost/logs/<agent>.log`, truncated on every injection (root-owned:
+  `adb shell su 0 sh -c "chmod 644 /data/local/tmp/voboost/logs/*"`). The original injector is kept as
+  `voboost.bin.bak`.
 - The logcat ring buffer keeps only ~5 minutes. Persistent logs: `/logcache/log` (`logcat.log*`, older ones in
   `tar_logcat.log.NN.tar.tgz`; on Windows extract with `tar --force-local`).
 - The physical cluster picture: `adb exec-out screencap -p -d <id>` with the id from

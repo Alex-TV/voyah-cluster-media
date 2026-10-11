@@ -33,6 +33,10 @@ class ScreenNaviService : AccessibilityService() {
         @Volatile
         private var instance: ScreenNaviService? = null
 
+        /** Called on the main thread when windows are added, removed or moved between displays. */
+        @Volatile
+        var onWindowsChanged: (() -> Unit)? = null
+
         /** True while the service is enabled and connected. */
         val isAvailable: Boolean get() = instance != null
 
@@ -80,6 +84,7 @@ class ScreenNaviService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) onWindowsChanged?.invoke()
         if (apps.isEmpty()) return
         val pkg = event.packageName?.toString()
         // Window changes have no package: the app may have been closed or moved
