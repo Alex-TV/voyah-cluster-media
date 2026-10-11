@@ -166,6 +166,10 @@ agent changed `getConfiguration()`, which is rebuilt from the display, so its DP
   `NullPointerException` in `moveFocusableActivityToTop` on the move back. The agent always swallowed it, and
   its settings, applied after the original call in the same `try`, were skipped: the app kept the bounds of
   its first display. Now the exception is only logged and the settings are applied right after the move.
+  Stock software never moves a task between displays (Baidu draws its own activity on the cluster), so the bug
+  shows up only with our moves. The agent catching it is likely what keeps the moves working: without the agent
+  the exception would go up the move and could break it or crash `system_server` (not tested). Keep that hook if
+  the agent is ever reworked or removed.
 - The screen lift comes as broadcast `action.qg.layout.changed` (extra `type`: 1 lowered, 2 raised, sent by
   `ScreenLiftUtils.notifyScreenLift` at the end of the animation); the agent registers a receiver in
   `system_server`. A check every 10 s backs up missed events (remove after real use).
