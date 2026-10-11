@@ -37,7 +37,7 @@ class ClusterCardActivity : Activity() {
     private val progressTick =
         object : Runnable {
             override fun run() {
-                stockCard?.showProgress(track?.progress(SystemClock.elapsedRealtime()))
+                stockCard?.showProgress(track, SystemClock.elapsedRealtime())
                 handler.postDelayed(this, PROGRESS_INTERVAL_MS)
             }
         }
@@ -48,6 +48,12 @@ class ClusterCardActivity : Activity() {
         card = findViewById(R.id.card)
         stockCard = StockCard.load(this)
         TrackRepository.addListener(trackListener)
+        ClusterMediaBridge.cardWindowListener = {
+            handler.post {
+                placeCard()
+                show()
+            }
+        }
     }
 
     override fun onStart() {
@@ -67,6 +73,7 @@ class ClusterCardActivity : Activity() {
 
     override fun onDestroy() {
         TrackRepository.removeListener(trackListener)
+        ClusterMediaBridge.cardWindowListener = null
         ClusterMediaBridge.onCardDestroyed()
         super.onDestroy()
     }
@@ -84,7 +91,7 @@ class ClusterCardActivity : Activity() {
     private fun show() {
         val stock = stockCard
         if (stock != null && stock.show(card, ClusterMediaBridge.cardWindow.style, track)) {
-            stock.showProgress(track?.progress(SystemClock.elapsedRealtime()))
+            stock.showProgress(track, SystemClock.elapsedRealtime())
             return
         }
         stockCard = null

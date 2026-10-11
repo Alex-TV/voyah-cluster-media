@@ -25,10 +25,13 @@ data class TrackInfo(
     val speed: Float = 1f,
 ) {
     /** Played part of the track (0..1) at [now] (elapsedRealtime), null if unknown. */
-    fun progress(now: Long): Float? {
+    fun progress(now: Long): Float? = position(now)?.let { it.toFloat() / durationMs }
+
+    /** Playback position in ms at [now] (elapsed realtime), within the duration; null if unknown. */
+    fun position(now: Long): Long? {
         if (durationMs <= 0 || positionMs < 0) return null
         val position = if (playing) positionMs + ((now - positionTime) * speed).toLong() else positionMs
-        return (position.toFloat() / durationMs).coerceIn(0f, 1f)
+        return position.coerceIn(0, durationMs)
     }
 
     /** True if the text part shown by the native cluster card differs. */

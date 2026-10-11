@@ -47,4 +47,12 @@ class TrackInfoTest {
         assertEquals(0.2f, paused.progress(50_000)!!, 0.001f)
         assertEquals(1f, paused.copy(playing = true).progress(50_000)!!, 0.001f)
     }
+
+    @Test
+    fun positionMovesWhilePlayingWithinDuration() {
+        val playing = track.copy(durationMs = 10_000, positionMs = 2_000, positionTime = 100)
+        assertEquals(5_000L, playing.position(3_100))
+        assertEquals(10_000L, playing.position(50_000))
+        assertNull(track.position(0))
+    }
 }

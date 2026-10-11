@@ -43,6 +43,12 @@ class ClusterClient(
             category: String,
             state: Int,
         )
+
+        /** A cluster setting changed; [stateOrdinal] is the ordinal of com.qinggan.cluster.ClusterState. */
+        fun onClusterStateChanged(
+            stateOrdinal: Int,
+            value: Int,
+        )
     }
 
     companion object {
@@ -66,6 +72,7 @@ class ClusterClient(
         private const val CB_SET_CLUSTER_CONNECT = IBinder.FIRST_CALL_TRANSACTION
         private const val CB_SET_CLUSTER_ACTIVITY_STATE = IBinder.FIRST_CALL_TRANSACTION + 1
         private const val CB_SET_PRESENTATION_STATE = IBinder.FIRST_CALL_TRANSACTION + 2
+        private const val CB_SET_CLUSTER_STATE_CHANGED = IBinder.FIRST_CALL_TRANSACTION + 3
     }
 
     private var remote: IBinder? = null
@@ -136,7 +143,16 @@ class ClusterClient(
                         val state = data.readInt()
                         handler.post { listener.onPresentation(category, state) }
                     }
-                    // cluster state, key codes, upgrade state: not needed
+                    CB_SET_CLUSTER_STATE_CHANGED -> {
+                        data.readString() // concern
+                        if (data.readInt() != 0) {
+                            val stateOrdinal = data.readInt()
+                            data.readInt() // value of the enum constant
+                            val value = data.readInt()
+                            handler.post { listener.onClusterStateChanged(stateOrdinal, value) }
+                        }
+                    }
+                    // key codes, upgrade state: not needed
                 }
                 return true
             }

@@ -54,6 +54,10 @@ object ClusterMediaBridge : ClusterClient.Listener {
     var cardWindow: CardWindow = CardWindow.SIMPLE
         private set
 
+    /** Called on the bridge thread when [cardWindow] changes; set by the visible card. */
+    @Volatile
+    var cardWindowListener: (() -> Unit)? = null
+
     /** Status for the settings screen. */
     @Volatile
     var status: String = "stopped"
@@ -140,7 +144,24 @@ object ClusterMediaBridge : ClusterClient.Listener {
                 .onSuccess { Log.i(TAG, "$packageName start on cluster requested") }
                 .onFailure { Log.e(TAG, "startClusterActivity $packageName failed", it) }
             // No callback when the app is drawn there: give it time like a cold start
-            handler.postDelayed({ client.notifyReadyToShow(category) }, APP_READY_DELAY_MS)
+            val ready =
+                Runnable {
+                    naviReady.remove(category)
+                    client.notifyReadyToShow(category)
+                }
+            naviReady.put(category, ready)?.let(handler::removeCallbacks)
+            handler.postDelayed(ready, APP_READY_DELAY_MS)
+        }
+    }
+
+    // A late "ready" switches the cluster back to the navigation surface: after a quick switch to the media
+    // window the cover card is replaced by the last navigation frame
+    private fun cancelNaviReady(category: String?) {
+        if (category != null) {
+            naviReady.remove(category)?.let(handler::removeCallbacks)
+        } else {
+            naviReady.values.forEach(handler::removeCallbacks)
+            naviReady.clear()
         }
     }
 
@@ -214,6 +235,15 @@ object ClusterMediaBridge : ClusterClient.Listener {
         perform(cover.onClusterActivityState(category, visible))
     }
 
+    // The head unit settings switch the cluster theme together with the head unit theme (light -> white):
+    // the media window moves while the card may be on screen
+    override fun onClusterStateChanged(
+        stateOrdinal: Int,
+        value: Int,
+    ) {
+        if (stateOrdinal == ClusterCategories.STATE_THEME_MODE) setCardWindow(value)
+    }
+
     override fun onPresentation(
         category: String,
         state: Int,
@@ -221,7 +251,9 @@ object ClusterMediaBridge : ClusterClient.Listener {
         Log.i(TAG, "Presentation request $category: $state")
         if (state == ClusterCategories.PRESENTATION_OPEN) {
             updateCardWindow()
-            if (category in NAVI_WINDOWS) updateNaviTheme()
+            if (category in NAVI_WINDOWS) updateNaviTheme() else cancelNaviReady(null)
+        } else if (state == ClusterCategories.PRESENTATION_CLOSE) {
+            cancelNaviReady(category)
         }
         perform(cover.onPresentation(category, state))
         when (val action = naviDisplay.onPresentation(category, state)) {
@@ -241,6 +273,9 @@ object ClusterMediaBridge : ClusterClient.Listener {
             naviAppReturn = null
             moveAppTo(config.naviClusterApp, display)
         }
+
+    /** Pending [ClusterClient.notifyReadyToShow] for navigation windows by category. */
+    private val naviReady = mutableMapOf<String, Runnable>()
 
     /** Display the navigation app was on before we moved it to the cluster; null while it is not there. */
     private var naviAppReturn: Int? = null
@@ -292,10 +327,16 @@ object ClusterMediaBridge : ClusterClient.Listener {
     // Theme can be changed in the cluster settings at any time: reread before the card is shown
     private fun updateCardWindow() {
         client?.getClusterState(ClusterCategories.STATE_THEME_MODE)
-            ?.onSuccess { theme ->
-                cardWindow = CardWindow.forTheme(theme)
-                Log.i(TAG, "Cluster theme $theme: $cardWindow")
-            }?.onFailure { Log.e(TAG, "getClusterState failed", it) }
+            ?.onSuccess { theme -> setCardWindow(theme) }
+            ?.onFailure { Log.e(TAG, "getClusterState failed", it) }
+    }
+
+    private fun setCardWindow(theme: Int) {
+        val window = CardWindow.forTheme(theme)
+        if (window == cardWindow) return
+        cardWindow = window
+        Log.i(TAG, "Cluster theme $theme: $window")
+        cardWindowListener?.invoke()
     }
 
     // The cluster draws its navigation view in day colors unless told otherwise (stock Baidu sends it on map load):
@@ -348,6 +389,7 @@ object ClusterMediaBridge : ClusterClient.Listener {
     }
 
     private fun stopInternal() {
+        cancelNaviReady(null)
         TrackRepository.removeListener(trackListener)
         appContext?.let { context -> runCatching { context.unregisterReceiver(themeReceiver) } }
         client?.stop()

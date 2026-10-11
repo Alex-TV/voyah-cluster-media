@@ -7,8 +7,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.ProgressBar
 import android.widget.TextView
 import ru.voboost.clustermedia.media.TrackInfo
+import java.util.Locale
 
 /**
  * Media card in the look of the stock cluster card (com.qinggan.instrumentcard, PanelView).
@@ -24,6 +26,18 @@ class StockCard private constructor(
 
         // Stock semibold font (DFP King Gothic GB) has full-width Cyrillic glyphs: wide gaps between letters
         private val CYRILLIC_TYPEFACE by lazy { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
+
+        private const val MS_PER_HOUR = 3_600_000L
+
+        /** Track time like the stock card (Tools.convertMinutes): "mm:ss", "hh:mm:ss" from one hour. */
+        fun formatTime(ms: Long): String {
+            val seconds = ms / 1000
+            return if (ms >= MS_PER_HOUR) {
+                String.format(Locale.ENGLISH, "%02d:%02d:%02d", seconds / 3600, seconds % 3600 / 60, seconds % 60)
+            } else {
+                String.format(Locale.ENGLISH, "%02d:%02d", seconds / 60, seconds % 60)
+            }
+        }
 
         /** True if [text] needs a font other than the stock one. */
         fun hasCyrillic(text: CharSequence): Boolean = text.any { Character.UnicodeBlock.of(it) == Character.UnicodeBlock.CYRILLIC }
@@ -60,12 +74,41 @@ class StockCard private constructor(
             true
         }.onFailure { Log.e(TAG, "Stock card failed", it) }.getOrDefault(false)
 
-    /** Updates the progress ring; [progress] null hides it like the stock card does for unknown position. */
-    fun showProgress(progress: Float?) {
-        val ring = find<View>("music_progress") ?: return
-        ring.visibility = if (progress == null) View.GONE else View.VISIBLE
-        runCatching { ring.javaClass.getMethod("setPercent", Float::class.javaPrimitiveType).invoke(ring, progress ?: 0f) }
+    /**
+     * Updates the progress of [track] at [now] (elapsed realtime): the ring of the simple theme, the bar with
+     * play and total time of the other themes. Unknown position hides it like the stock card does.
+     */
+    fun showProgress(
+        track: TrackInfo?,
+        now: Long,
+    ) {
+        val position = track?.position(now)
+        val progress = find<View>("music_progress") ?: return
+        if (progress is ProgressBar) {
+            showBar(progress, position, track?.durationMs ?: 0)
+            return
+        }
+        progress.visibility = if (position == null) View.GONE else View.VISIBLE
+        val percent = track?.progress(now) ?: 0f
+        runCatching { progress.javaClass.getMethod("setPercent", Float::class.javaPrimitiveType).invoke(progress, percent) }
             .onFailure { Log.w(TAG, "setPercent failed", it) }
+    }
+
+    // Same as MusicWhiteView.updateProgress: max is the duration, time texts hidden but keeping their place
+    private fun showBar(
+        bar: ProgressBar,
+        position: Long?,
+        durationMs: Long,
+    ) {
+        val playTime = find<TextView>("music_tv_play_time")
+        val totalTime = find<TextView>("music_tv_total_time")
+        val known = position != null
+        bar.max = if (known) durationMs.toInt() else 0
+        bar.progress = position?.toInt() ?: 0
+        playTime?.text = position?.let(::formatTime).orEmpty()
+        totalTime?.text = if (known) formatTime(durationMs) else ""
+        playTime?.visibility = if (known) View.VISIBLE else View.INVISIBLE
+        totalTime?.visibility = if (known) View.VISIBLE else View.INVISIBLE
     }
 
     private fun bindNoMedia() {
