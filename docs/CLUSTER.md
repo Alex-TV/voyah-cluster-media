@@ -169,6 +169,11 @@ agent changed `getConfiguration()`, which is rebuilt from the display, so its DP
 - The screen lift comes as broadcast `action.qg.layout.changed` (extra `type`: 1 lowered, 2 raised, sent by
   `ScreenLiftUtils.notifyScreenLift` at the end of the animation); the agent registers a receiver in
   `system_server`. A check every 10 s backs up missed events (remove after real use).
+  The receiver runs on the `system_server` main thread: the first version, a `Java.registerClass` class without
+  the explicit `onReceive` signature, threw `AbstractMethodError` there and restarted the head unit on every
+  screen lift. It is now registered only after a test call through it succeeded.
+- Open: when the screen is lowered the agent applies the new bounds, but the system minimizes the app right
+  after; that screen lift mode needs a separate look.
 - Bounds smaller than the display make the system add a letterbox. Its touch interceptors are registered on the
   display where it was created (`new InputWindowHandle(null, win.getDisplayId())`, created once): after a move
   to the cluster they ate touches of the head unit screen (launcher side panel, left third). The agent removes
