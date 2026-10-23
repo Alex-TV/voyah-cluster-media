@@ -13,49 +13,56 @@ class WidgetDisplayControllerTest {
 
     @Test
     fun movesMinimizedAppToWidgetOnce() {
-        assertEquals(Action.MoveToWidget, controller.onCheck(true, true, null, false))
+        assertEquals(Action.MoveToWidget, controller.onCheck(true, true, false, null, false))
         assertTrue(controller.onWidget)
-        assertNull(controller.onCheck(true, true, null, false))
+        assertNull(controller.onCheck(true, true, false, null, false))
     }
 
     @Test
     fun leavesAppOpenOnAScreen() {
-        assertNull(controller.onCheck(true, true, "Built-in Screen", false))
-        assertNull(controller.onCheck(true, true, "Cluster-Navi-Display", false))
+        assertNull(controller.onCheck(true, true, false, "Built-in Screen", false))
+        assertNull(controller.onCheck(true, true, false, "Cluster-Navi-Display", false))
         assertFalse(controller.onWidget)
     }
 
     @Test
     fun keepsAppSeenOnWidget() {
-        assertNull(controller.onCheck(true, true, widget, false))
+        assertNull(controller.onCheck(true, true, false, widget, false))
         assertTrue(controller.onWidget)
     }
 
     @Test
     fun movesAgainAfterAppWasOpenedElsewhere() {
-        controller.onCheck(true, true, null, false)
-        controller.onCheck(true, true, "Built-in Screen", false)
-        assertEquals(Action.MoveToWidget, controller.onCheck(true, true, null, false))
+        controller.onCheck(true, true, false, null, false)
+        controller.onCheck(true, true, false, "Built-in Screen", false)
+        assertEquals(Action.MoveToWidget, controller.onCheck(true, true, false, null, false))
     }
 
     @Test
     fun doesNotStartAppThatIsNotRunning() {
-        assertNull(controller.onCheck(true, false, null, false))
-        assertNull(controller.onCheck(true, null, null, false))
+        assertNull(controller.onCheck(true, false, false, null, false))
+        assertNull(controller.onCheck(true, null, false, null, false))
         assertFalse(controller.onWidget)
     }
 
     @Test
     fun idleWithoutWidgetDisplayOrWhileOnCluster() {
-        assertNull(controller.onCheck(false, true, null, false))
-        controller.onCheck(true, true, widget, false)
-        assertNull(controller.onCheck(true, true, null, true))
+        assertNull(controller.onCheck(false, true, false, null, false))
+        controller.onCheck(true, true, false, widget, false)
+        assertNull(controller.onCheck(true, true, false, null, true))
         assertFalse(controller.onWidget)
     }
 
     @Test
+    fun movesAgainWhenStoppedWithoutBeingSeenElsewhere() {
+        controller.onCheck(true, true, false, null, false)
+        assertNull(controller.onCheck(true, true, false, null, false))
+        assertEquals(Action.MoveToWidget, controller.onCheck(true, true, true, null, false))
+    }
+
+    @Test
     fun tapOpensAppOnMain() {
-        controller.onCheck(true, true, widget, false)
+        controller.onCheck(true, true, false, widget, false)
         assertEquals(Action.MoveToMain, controller.onTap())
         assertFalse(controller.onWidget)
     }
@@ -63,7 +70,7 @@ class WidgetDisplayControllerTest {
     @Test
     fun disabledAppDoesNothing() {
         val disabled = WidgetDisplayController("")
-        assertNull(disabled.onCheck(true, true, null, false))
+        assertNull(disabled.onCheck(true, true, false, null, false))
         assertNull(disabled.onTap())
     }
 }

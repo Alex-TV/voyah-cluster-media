@@ -22,7 +22,18 @@ object AppTasks {
     fun isRunning(
         context: Context,
         packageName: String,
-    ): Boolean? {
+    ): Boolean? = events(context, packageName)?.let(::hasLiveActivity)
+
+    /** True if all live activities of [packageName] are stopped (not visible anywhere), null if usage access is not granted. */
+    fun isStopped(
+        context: Context,
+        packageName: String,
+    ): Boolean? = events(context, packageName)?.let(::allStopped)
+
+    private fun events(
+        context: Context,
+        packageName: String,
+    ): List<Pair<String, Int>>? {
         val appOps = context.getSystemService(AppOpsManager::class.java)
         @Suppress("DEPRECATION")
         val mode = appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
@@ -35,17 +46,25 @@ object AppTasks {
         while (events.getNextEvent(event)) {
             if (event.packageName == packageName) list.add(event.className.orEmpty() to event.eventType)
         }
-        return hasLiveActivity(list)
+        return list
     }
 
     /** True if some activity's last lifecycle event in [events] (class name, type) is not "destroyed". */
-    fun hasLiveActivity(events: List<Pair<String, Int>>): Boolean {
+    fun hasLiveActivity(events: List<Pair<String, Int>>): Boolean = lastEvents(events).values.any { it != ACTIVITY_DESTROYED }
+
+    /** True if there are live activities in [events] and all of them are stopped. */
+    fun allStopped(events: List<Pair<String, Int>>): Boolean {
+        val live = lastEvents(events).values.filter { it != ACTIVITY_DESTROYED }
+        return live.isNotEmpty() && live.all { it == ACTIVITY_STOPPED }
+    }
+
+    private fun lastEvents(events: List<Pair<String, Int>>): Map<String, Int> {
         val last = HashMap<String, Int>()
         for ((activity, type) in events) {
             if (type == ACTIVITY_RESUMED || type == ACTIVITY_PAUSED || type == ACTIVITY_STOPPED || type == ACTIVITY_DESTROYED) {
                 last[activity] = type
             }
         }
-        return last.values.any { it != ACTIVITY_DESTROYED }
+        return last
     }
 }

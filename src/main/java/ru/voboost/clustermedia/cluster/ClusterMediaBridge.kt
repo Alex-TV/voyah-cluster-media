@@ -421,8 +421,10 @@ object ClusterMediaBridge : ClusterClient.Listener {
             val id = ScreenNaviService.displayOf(pkg)
             val name = id?.let { context.getSystemService(DisplayManager::class.java)?.getDisplay(it)?.name }
             val onCluster = pkg == config.naviClusterApp && naviAppReturn != null
-            val running = if (displayId != null && name == null && !onCluster) AppTasks.isRunning(context, pkg) else null
-            val action = widget.onCheck(displayId != null, running, name, onCluster)
+            val read = displayId != null && name == null && !onCluster
+            val running = if (read) AppTasks.isRunning(context, pkg) else null
+            val stopped = read && widget.onWidget && AppTasks.isStopped(context, pkg) == true
+            val action = widget.onCheck(displayId != null, running, stopped, name, onCluster)
             if (action == WidgetDisplayController.Action.MoveToWidget && displayId != null) {
                 Log.i(TAG, "$pkg minimized, moved to the map card")
                 moveWidgetApp(displayId)

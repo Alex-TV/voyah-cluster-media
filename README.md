@@ -121,6 +121,8 @@ display (minimized), so the card shows the live map. Open on a head unit screen 
 it to the main screen. The agent hides the card placeholder while the app is there (`MAP_WIDGET_STATE`).
 Needs the accessibility service (windows of all displays) and usage access, like the cluster move.
 The check runs right away on window changes: the app should reach the card before the system stops it.
+Taken off the card in another way (voboost-dock, the launcher icon) and minimized again, it is moved back too:
+a stopped app is not on the card, where it would stay visible.
 Set `"smallest_width": 720` for the app in the `app-viewport-mod` config, otherwise Yandex Maps is relaunched
 on every move between the head unit, the cluster and the card.
 Details: voboost-script `docs/MEDIA_CARD_AND_MAP_WIDGET.md`.

@@ -23,4 +23,12 @@ class AppTasksTest {
         val events = listOf("Splash" to AppTasks.ACTIVITY_DESTROYED, "Map" to AppTasks.ACTIVITY_PAUSED, "Other" to 7)
         assertTrue(AppTasks.hasLiveActivity(events))
     }
+
+    @Test
+    fun stoppedOnlyWhenAllLiveActivitiesAreStopped() {
+        assertTrue(AppTasks.allStopped(listOf("Map" to AppTasks.ACTIVITY_RESUMED, "Map" to AppTasks.ACTIVITY_STOPPED)))
+        assertFalse(AppTasks.allStopped(listOf("Map" to AppTasks.ACTIVITY_STOPPED, "Map" to AppTasks.ACTIVITY_RESUMED)))
+        assertFalse(AppTasks.allStopped(listOf("Map" to AppTasks.ACTIVITY_STOPPED, "Dialog" to AppTasks.ACTIVITY_PAUSED)))
+        assertFalse(AppTasks.allStopped(listOf("Map" to AppTasks.ACTIVITY_DESTROYED)))
+    }
 }

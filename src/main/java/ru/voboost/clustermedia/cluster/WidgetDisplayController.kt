@@ -26,12 +26,13 @@ class WidgetDisplayController(
 
     /**
      * Current state of the app: [widgetAvailable] the card display exists, [running] the app has a live
-     * activity (null: unknown), [displayName] the display with its window (null: none), [onCluster] the cluster
-     * navigation owns the app right now.
+     * activity (null: unknown), [stopped] all its activities are stopped, [displayName] the display with its window
+     * (null: none), [onCluster] the cluster navigation owns the app right now.
      */
     fun onCheck(
         widgetAvailable: Boolean,
         running: Boolean?,
+        stopped: Boolean,
         displayName: String?,
         onCluster: Boolean,
     ): Action? {
@@ -47,8 +48,9 @@ class WidgetDisplayController(
             onWidget = false
             return null
         }
-        // Windows of the card display may be unseen: one move until the app shows up elsewhere
-        if (onWidget) return null
+        // Windows of the card display may be unseen: the app is taken as still there while it is not stopped
+        // (on the card it stays visible). Stopped: it was opened elsewhere (dock, launcher icon) and minimized again
+        if (onWidget && !stopped) return null
         onWidget = true
         return Action.MoveToWidget
     }
