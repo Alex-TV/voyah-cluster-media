@@ -49,8 +49,9 @@ object ClusterMediaBridge : ClusterClient.Listener {
     private const val EXTRA_ACTIVE = "active"
     private const val LAUNCHER_PACKAGE = "com.qinggan.app.launcher"
 
-    // Several window changes come together on a minimize; usage events are read once for them
-    private const val WIDGET_CHECK_DEBOUNCE_MS = 500L
+    // Right away: the app must reach the card before the system stops it after a minimize (about 0.6 s),
+    // a stopped app restarts its map renderer. Checks queued for one burst of window changes collapse into one
+    private const val WIDGET_CHECK_DEBOUNCE_MS = 0L
 
     // After a move the app window needs a moment to show up on its new display
     private const val WIDGET_MOVE_DELAY_MS = 3000L
