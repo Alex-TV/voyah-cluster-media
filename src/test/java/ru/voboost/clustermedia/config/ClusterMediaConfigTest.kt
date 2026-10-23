@@ -94,5 +94,6 @@ class ClusterMediaConfigTest {
         assertEquals(3, yandex.icons["context_ra_turn_right"])
         assertEquals("text_maneuverballoon_distance", yandex.screen?.distance)
         assertEquals("ru.yandex.yandexmaps", config.naviClusterApp)
+        assertEquals("ru.yandex.yandexmaps", config.widgetApp)
     }
 }

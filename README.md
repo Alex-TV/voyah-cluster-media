@@ -110,6 +110,18 @@ The app keeps running on the head unit; the cluster has no touch input.
 The display keeps its full 1920x720 size (`install.bat` resets overrides): the edges of the app are under the
 cluster side panels, but narrowing looked worse. Experiments and ideas: [docs/CLUSTER.md](docs/CLUSTER.md).
 
+## Navigation app on the launcher map card
+
+Needs the voboost-script `map-widget-mod` agent in the launcher: it creates the virtual display "widget" on the
+right card of the home screen (stock Baidu map card) without Baidu Navi.
+
+The app from `navi.widget_app` (empty: off) is moved to that display when it is running but not visible on any
+display (minimized), so the card shows the live map. Open on a head unit screen or moved to the cluster
+(`navi.cluster_app`) it is left alone. A tap on the card (`MAP_WIDGET_TAP` to `.cluster.MapWidgetReceiver`) moves
+it to the main screen. The agent hides the card placeholder while the app is there (`MAP_WIDGET_STATE`).
+Needs the accessibility service (windows of all displays) and usage access, like the cluster move.
+Details: voboost-script `docs/MEDIA_CARD_AND_MAP_WIDGET.md`.
+
 ## Notification log (research)
 
 Records notifications of navigation apps to find out the format of maneuver hints

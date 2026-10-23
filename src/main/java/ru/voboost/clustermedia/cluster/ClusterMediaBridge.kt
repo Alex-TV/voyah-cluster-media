@@ -41,6 +41,23 @@ object ClusterMediaBridge : ClusterClient.Listener {
     private const val NAVI_APP_FALLBACK_CHECK_MS = 10_000L
     private val NAVI_WINDOWS = setOf(ClusterCategories.NAVI_FULL, ClusterCategories.NAVI_SMALL)
 
+    /** Tap on the launcher map card (voboost-script map-widget agent). */
+    const val ACTION_MAP_WIDGET_TAP = "ru.voboost.clustermedia.MAP_WIDGET_TAP"
+
+    // Tells the map-widget agent whether the navigation app is on the card, so it hides the placeholder
+    private const val ACTION_MAP_WIDGET_STATE = "ru.voboost.clustermedia.MAP_WIDGET_STATE"
+    private const val EXTRA_ACTIVE = "active"
+    private const val LAUNCHER_PACKAGE = "com.qinggan.app.launcher"
+
+    // Several window changes come together on a minimize; usage events are read once for them
+    private const val WIDGET_CHECK_DEBOUNCE_MS = 500L
+
+    // After a move the app window needs a moment to show up on its new display
+    private const val WIDGET_MOVE_DELAY_MS = 3000L
+
+    // The check runs on window and display changes; this one only backs up a missed event
+    private const val WIDGET_FALLBACK_CHECK_MS = 10_000L
+
     private val thread = HandlerThread("cluster-media").apply { start() }
     private val handler = Handler(thread.looper)
 
@@ -50,6 +67,7 @@ object ClusterMediaBridge : ClusterClient.Listener {
     private var sourceType = MediaSrcType.NetworkMusic
     private var cover = CoverCardController(enabled = false)
     private var naviDisplay = NaviDisplayController("")
+    private var widget = WidgetDisplayController("")
     private var track: TrackInfo? = null
     private var sentTrack: TrackInfo? = null
     private var sentOnce = false
@@ -96,9 +114,13 @@ object ClusterMediaBridge : ClusterClient.Listener {
             sourceType = MediaSrcInfoFactory.sourceType(config.sourceType)
             cover = CoverCardController(config.coverEnabled)
             naviDisplay = NaviDisplayController(config.naviClusterApp)
+            widget = WidgetDisplayController(config.widgetApp)
             client = ClusterClient(context.applicationContext, handler, this).also { it.start() }
             TrackRepository.addListener(trackListener)
             appContext?.registerReceiver(themeReceiver, IntentFilter(HeadUnitTheme.ACTION_CHANGED), null, handler)
+            ScreenNaviService.onWindowsChanged = { handler.post(onWindowsChanged) }
+            appContext?.getSystemService(DisplayManager::class.java)?.registerDisplayListener(displayListener, handler)
+            updateWidgetDisplay()
             status = "connecting"
         }
     }
@@ -311,16 +333,118 @@ object ClusterMediaBridge : ClusterClient.Listener {
 
     private var naviAppCheckFrom = 0L
 
+    private var watchingNaviApp = false
+
     private fun watchNaviApp() {
         naviAppCheckFrom = SystemClock.uptimeMillis() + NAVI_APP_CHECK_DELAY_MS
-        ScreenNaviService.onWindowsChanged = { handler.post(checkNaviApp) }
+        watchingNaviApp = true
         handler.removeCallbacks(checkNaviApp)
         handler.postDelayed(checkNaviApp, NAVI_APP_CHECK_DELAY_MS)
     }
 
     private fun stopWatchingNaviApp() {
-        ScreenNaviService.onWindowsChanged = null
+        watchingNaviApp = false
         handler.removeCallbacks(checkNaviApp)
+    }
+
+    private val onWindowsChanged =
+        Runnable {
+            if (watchingNaviApp) checkNaviApp.run()
+            scheduleWidgetCheck(WIDGET_CHECK_DEBOUNCE_MS)
+        }
+
+    /** Tap on the launcher map card: the navigation app goes to the main screen. */
+    fun onMapWidgetTap() {
+        handler.post {
+            if (widget.onTap() != WidgetDisplayController.Action.MoveToMain) return@post
+            Log.i(TAG, "Map card tap, ${config.widgetApp} to the main screen")
+            moveWidgetApp(Display.DEFAULT_DISPLAY)
+        }
+    }
+
+    /** Id of the launcher map card display; null while there is none. */
+    private var widgetDisplayId: Int? = null
+
+    /** State last sent to the map-widget agent; null: not sent for the current display. */
+    private var widgetSent: Boolean? = null
+
+    private var widgetCheckFrom = 0L
+
+    private val displayListener =
+        object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = updateWidgetDisplay()
+
+            override fun onDisplayRemoved(displayId: Int) = updateWidgetDisplay()
+
+            override fun onDisplayChanged(displayId: Int) {}
+        }
+
+    // The map-widget agent creates the display once per launcher process
+    private fun updateWidgetDisplay() {
+        val context = appContext ?: return
+        val id =
+            context
+                .getSystemService(DisplayManager::class.java)
+                ?.displays
+                ?.firstOrNull { it.name == WidgetDisplayController.WIDGET_DISPLAY_NAME }
+                ?.displayId
+        if (id == widgetDisplayId) return
+        widgetDisplayId = id
+        widgetSent = null
+        Log.i(TAG, "Map card display: $id")
+        scheduleWidgetCheck(0)
+    }
+
+    private fun scheduleWidgetCheck(delayMs: Long) {
+        handler.removeCallbacks(checkWidget)
+        handler.postDelayed(checkWidget, delayMs)
+    }
+
+    // The navigation app minimized on a head unit screen goes to the map card; open on a screen or owned by
+    // the cluster navigation it is left alone
+    private val checkWidget: Runnable =
+        Runnable {
+            handler.removeCallbacks(checkWidget)
+            val context = appContext ?: return@Runnable
+            val pkg = config.widgetApp
+            if (pkg.isEmpty()) return@Runnable
+            val displayId = widgetDisplayId
+            if (displayId != null) handler.postDelayed(checkWidget, WIDGET_FALLBACK_CHECK_MS)
+            // Without the accessibility service a minimized app cannot be told from an open one
+            if (!ScreenNaviService.isAvailable) return@Runnable
+            val now = SystemClock.uptimeMillis()
+            if (now < widgetCheckFrom) {
+                scheduleWidgetCheck(widgetCheckFrom - now)
+                return@Runnable
+            }
+            val id = ScreenNaviService.displayOf(pkg)
+            val name = id?.let { context.getSystemService(DisplayManager::class.java)?.getDisplay(it)?.name }
+            val onCluster = pkg == config.naviClusterApp && naviAppReturn != null
+            val running = if (displayId != null && name == null && !onCluster) AppTasks.isRunning(context, pkg) else null
+            val action = widget.onCheck(displayId != null, running, name, onCluster)
+            if (action == WidgetDisplayController.Action.MoveToWidget && displayId != null) {
+                Log.i(TAG, "$pkg minimized, moved to the map card")
+                moveWidgetApp(displayId)
+            }
+            sendWidgetState()
+        }
+
+    private fun moveWidgetApp(displayId: Int) {
+        widgetCheckFrom = SystemClock.uptimeMillis() + WIDGET_MOVE_DELAY_MS
+        moveAppTo(config.widgetApp, displayId)
+        sendWidgetState()
+        scheduleWidgetCheck(WIDGET_MOVE_DELAY_MS)
+    }
+
+    private fun sendWidgetState() {
+        val context = appContext ?: return
+        val active = widget.onWidget
+        if (widgetDisplayId == null || active == widgetSent) return
+        widgetSent = active
+        val intent = Intent(ACTION_MAP_WIDGET_STATE).setPackage(LAUNCHER_PACKAGE).putExtra(EXTRA_ACTIVE, active)
+        runCatching { context.sendBroadcast(intent) }
+            .onSuccess { Log.i(TAG, "Map card state sent: $active") }
+            .onFailure { Log.e(TAG, "Map card state failed", it) }
     }
 
     /** Pending [ClusterClient.notifyReadyToShow] for navigation windows by category. */
@@ -440,6 +564,11 @@ object ClusterMediaBridge : ClusterClient.Listener {
     private fun stopInternal() {
         cancelNaviReady(null)
         stopWatchingNaviApp()
+        ScreenNaviService.onWindowsChanged = null
+        handler.removeCallbacks(checkWidget)
+        appContext?.getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displayListener)
+        widgetDisplayId = null
+        widgetSent = null
         TrackRepository.removeListener(trackListener)
         appContext?.let { context -> runCatching { context.unregisterReceiver(themeReceiver) } }
         client?.stop()

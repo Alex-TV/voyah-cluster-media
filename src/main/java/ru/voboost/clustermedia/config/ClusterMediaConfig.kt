@@ -25,6 +25,7 @@ import java.io.File
  * @property naviUnknownIcon Baidu maneuver code for an arrow not found in the adapter icons
  * @property naviClusterApp navigation app moved to the cluster navigation display while the cluster shows
  *   a navigation window; empty: off
+ * @property widgetApp navigation app moved to the launcher map card while it is minimized; empty: off
  */
 data class ClusterMediaConfig(
     val packages: List<String> = emptyList(),
@@ -37,6 +38,7 @@ data class ClusterMediaConfig(
     val naviApps: List<NaviAppConfig> = emptyList(),
     val naviUnknownIcon: Int = DEFAULT_NAVI_UNKNOWN_ICON,
     val naviClusterApp: String = "",
+    val widgetApp: String = "",
 ) {
     /** True if media sessions of [packageName] should be mirrored. */
     fun isAllowed(packageName: String): Boolean = packages.isEmpty() || packageName in packages
@@ -74,6 +76,7 @@ data class ClusterMediaConfig(
                         },
                     naviUnknownIcon = navi?.optInt("unknown_icon", DEFAULT_NAVI_UNKNOWN_ICON) ?: DEFAULT_NAVI_UNKNOWN_ICON,
                     naviClusterApp = navi?.optString("cluster_app").orEmpty().trim(),
+                    widgetApp = navi?.optString("widget_app").orEmpty().trim(),
                 )
             }
 

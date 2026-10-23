@@ -28,6 +28,7 @@
         "enabled": true,
         "unknown_icon": 1,
         "cluster_app": "ru.yandex.yandexmaps",
+        "widget_app": "ru.yandex.yandexmaps",
         "apps": [
             {
                 "package": "ru.yandex.yandexmaps",

@@ -77,6 +77,27 @@
         </service>
 
         <receiver
+            android:name=".boot.BootReceiver"
+            android:enabled="true"
+            android:exported="true"
+            android:directBootAware="true">
+            <intent-filter android:priority="1000">
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.REBOOT" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Tap on the launcher map card, sent by the voboost-script map-widget agent -->
+        <receiver
+            android:name=".cluster.MapWidgetReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="ru.voboost.clustermedia.MAP_WIDGET_TAP" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".cluster.DebugCommandReceiver"
             android:exported="true">
             <intent-filter>
