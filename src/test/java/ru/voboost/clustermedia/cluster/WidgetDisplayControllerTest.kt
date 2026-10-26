@@ -68,6 +68,16 @@ class WidgetDisplayControllerTest {
     }
 
     @Test
+    fun closedAppStaysOffTheCard() {
+        controller.onCheck(true, true, false, widget, false)
+        controller.onClosed()
+        assertFalse(controller.onWidget)
+        // Its activities before the stop are ignored: not running, nothing to move
+        assertNull(controller.onCheck(true, false, false, null, false))
+        assertFalse(controller.onWidget)
+    }
+
+    @Test
     fun disabledAppDoesNothing() {
         val disabled = WidgetDisplayController("")
         assertNull(disabled.onCheck(true, true, false, null, false))

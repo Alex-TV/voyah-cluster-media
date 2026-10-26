@@ -31,6 +31,12 @@ class NaviDisplayController(
     fun windowToClose(displayName: String?): String? =
         openCategory?.takeIf { displayName != null && !displayName.startsWith(CLUSTER_DISPLAY_PREFIX) }
 
+    /**
+     * The app was force-stopped while on the cluster: returns the window to close so the cluster goes back to its
+     * default view instead of the last frame; null if none is open. Its close request brings no move back.
+     */
+    fun onAppClosed(): String? = openCategory.also { openCategory = null }
+
     /** Presentation request from the cluster. */
     fun onPresentation(
         category: String,

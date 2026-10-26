@@ -103,6 +103,19 @@ object ClusterMediaBridge : ClusterClient.Listener {
             }
         }
 
+    // Sent by the system on a force stop (dock close button, app settings); the stopped app reports no
+    // "destroyed", so without it the app would be taken as minimized and started again by a move
+    private val stopReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                val pkg = intent.data?.schemeSpecificPart ?: return
+                onAppStopped(pkg)
+            }
+        }
+
     /** Starts mirroring with [config]; restarts if already running. */
     fun start(
         context: Context,
@@ -119,6 +132,8 @@ object ClusterMediaBridge : ClusterClient.Listener {
             client = ClusterClient(context.applicationContext, handler, this).also { it.start() }
             TrackRepository.addListener(trackListener)
             appContext?.registerReceiver(themeReceiver, IntentFilter(HeadUnitTheme.ACTION_CHANGED), null, handler)
+            val stopFilter = IntentFilter(Intent.ACTION_PACKAGE_RESTARTED).apply { addDataScheme("package") }
+            appContext?.registerReceiver(stopReceiver, stopFilter, null, handler)
             ScreenNaviService.onWindowsChanged = { handler.post(onWindowsChanged) }
             appContext?.getSystemService(DisplayManager::class.java)?.registerDisplayListener(displayListener, handler)
             updateWidgetDisplay()
@@ -354,6 +369,28 @@ object ClusterMediaBridge : ClusterClient.Listener {
             scheduleWidgetCheck(WIDGET_CHECK_DEBOUNCE_MS)
         }
 
+    // A closed app is not started again by a move: the card shows its placeholder, the cluster leaves the last
+    // frame for its default view. It is back once opened by hand (new activity events)
+    private fun onAppStopped(packageName: String) {
+        if (packageName != config.widgetApp && packageName != config.naviClusterApp) return
+        AppTasks.onForceStopped(packageName, System.currentTimeMillis())
+        if (packageName == config.widgetApp && widget.onWidget) {
+            Log.i(TAG, "$packageName closed on the map card")
+            widget.onClosed()
+            sendWidgetState()
+        }
+        if (packageName == config.naviClusterApp && naviAppReturn != null) {
+            handler.removeCallbacks(moveNaviAppBack)
+            stopWatchingNaviApp()
+            naviAppReturn = null
+            val category = naviDisplay.onAppClosed() ?: return
+            Log.i(TAG, "$packageName closed on the cluster, closing $category")
+            cancelNaviReady(category)
+            client?.requestPresentation(category, ClusterCategories.PRESENTATION_CLOSE)
+                ?.onFailure { Log.e(TAG, "requestPresentation failed", it) }
+        }
+    }
+
     /** Tap on the launcher map card: the navigation app goes to the main screen. */
     fun onMapWidgetTap() {
         handler.post {
@@ -574,6 +611,7 @@ object ClusterMediaBridge : ClusterClient.Listener {
         widgetSent = null
         TrackRepository.removeListener(trackListener)
         appContext?.let { context -> runCatching { context.unregisterReceiver(themeReceiver) } }
+        appContext?.let { context -> runCatching { context.unregisterReceiver(stopReceiver) } }
         client?.stop()
         client = null
         sentTrack = null

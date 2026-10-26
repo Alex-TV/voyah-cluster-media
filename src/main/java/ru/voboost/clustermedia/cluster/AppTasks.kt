@@ -6,12 +6,16 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.os.Process
 import android.os.SystemClock
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Whether another app is running (open or minimized), from activity usage events since boot.
  * Needs the GET_USAGE_STATS app op, granted over adb (install.bat).
  */
 object AppTasks {
+    // A force-stopped app reports no "destroyed": events before its stop (wall clock) are ignored
+    private val stoppedAt = ConcurrentHashMap<String, Long>()
+
     /** Usage event types (UsageEvents.Event) that tell the activity lifecycle. */
     const val ACTIVITY_RESUMED = 1
     const val ACTIVITY_PAUSED = 2
@@ -30,6 +34,14 @@ object AppTasks {
         packageName: String,
     ): Boolean? = events(context, packageName)?.let(::allStopped)
 
+    /** [packageName] was force-stopped at [time] (wall clock): its activities before that are gone. */
+    fun onForceStopped(
+        packageName: String,
+        time: Long,
+    ) {
+        stoppedAt[packageName] = time
+    }
+
     private fun events(
         context: Context,
         packageName: String,
@@ -41,10 +53,13 @@ object AppTasks {
         val usage = context.getSystemService(UsageStatsManager::class.java) ?: return null
         val now = System.currentTimeMillis()
         val events = usage.queryEvents(now - SystemClock.elapsedRealtime(), now)
+        val since = stoppedAt[packageName] ?: 0L
         val list = ArrayList<Pair<String, Int>>()
         val event = UsageEvents.Event()
         while (events.getNextEvent(event)) {
-            if (event.packageName == packageName) list.add(event.className.orEmpty() to event.eventType)
+            if (event.packageName == packageName && event.timeStamp > since) {
+                list.add(event.className.orEmpty() to event.eventType)
+            }
         }
         return list
     }

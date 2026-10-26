@@ -55,6 +55,11 @@ class WidgetDisplayController(
         return Action.MoveToWidget
     }
 
+    /** The app was force-stopped (dock, settings): the card shows its placeholder until the app is opened by hand. */
+    fun onClosed() {
+        onWidget = false
+    }
+
     /** Tap on the card: the app is opened on the main screen whether it was on the card or not. */
     fun onTap(): Action? {
         if (packageName.isEmpty()) return null

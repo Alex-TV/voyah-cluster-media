@@ -55,4 +55,12 @@ class NaviDisplayControllerTest {
         controller.onPresentation(ClusterCategories.NAVI_FULL, close)
         assertNull(controller.windowToClose("Built-in Screen"))
     }
+
+    @Test
+    fun closedAppClosesOpenWindowWithoutMoveBack() {
+        controller.onPresentation(ClusterCategories.NAVI_SMALL, open)
+        assertEquals(ClusterCategories.NAVI_SMALL, controller.onAppClosed())
+        assertNull(controller.onPresentation(ClusterCategories.NAVI_SMALL, close))
+        assertNull(controller.onAppClosed())
+    }
 }

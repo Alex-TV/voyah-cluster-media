@@ -106,6 +106,8 @@ When the cluster opens a navigation window (`NAVI_FULL` or `NAVI_SMALL`, switche
 `navi.cluster_app` is moved to "Cluster-Navi-Display" and reported ready, if it is running (open or minimized).
 When the window is closed it comes back open, after 1 s, to the display it came from (main display if unknown).
 The app keeps running on the head unit; the cluster has no touch input.
+Closed (force-stopped) while there, by the voboost-dock close button or in the app settings, it is not started
+again: the navigation window is closed so the cluster goes back to its default view.
 
 The display keeps its full 1920x720 size (`install.bat` resets overrides): the edges of the app are under the
 cluster side panels, but narrowing looked worse. Experiments and ideas: [docs/CLUSTER.md](docs/CLUSTER.md).
@@ -123,6 +125,9 @@ Needs the accessibility service (windows of all displays) and usage access, like
 The check runs right away on window changes: the app should reach the card before the system stops it.
 Taken off the card in another way (voboost-dock, the launcher icon) and minimized again, it is moved back too:
 a stopped app is not on the card, where it would stay visible.
+Closed (force-stopped) on the card, it is not started again: the card shows its placeholder until the app is
+opened by hand. The system `PACKAGE_RESTARTED` broadcast tells about the close: a force-stopped app reports no
+"destroyed" usage event, its earlier events are ignored from then on.
 Set `"smallest_width": 720` for the app in the `app-viewport-mod` config, otherwise Yandex Maps is relaunched
 on every move between the head unit, the cluster and the card.
 Details: voboost-script `docs/MEDIA_CARD_AND_MAP_WIDGET.md`.
