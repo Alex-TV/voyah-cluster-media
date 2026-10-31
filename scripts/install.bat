@@ -29,9 +29,9 @@ adb shell settings get secure enabled_notification_listeners | findstr /c:"ru.vo
 )
 
 rem Replaces the list on purpose: the stock com.qinggan.visiblesay service is listed but accessibility is off,
-rem keeping it in the list would start it together with ours
+rem keeping it in the list would start it together with ours. Other Voboost services (voboost-dock) are kept
 echo Enabling navigation screen reader (accessibility service)
-adb shell settings put secure enabled_accessibility_services ru.voboost.clustermedia/ru.voboost.clustermedia.navi.ScreenNaviService || goto :error
+adb shell "s=ru.voboost.clustermedia/ru.voboost.clustermedia.navi.ScreenNaviService; for o in $(settings get secure enabled_accessibility_services | tr ':' ' '); do case $o in ru.voboost.clustermedia/*) ;; ru.voboost.*) s=$s:$o ;; esac; done; settings put secure enabled_accessibility_services $s" || goto :error
 adb shell settings put secure accessibility_enabled 1 || goto :error
 
 rem Usage events tell whether the navigation app is running before moving it to the cluster
