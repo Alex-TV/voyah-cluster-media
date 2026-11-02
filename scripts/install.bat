@@ -43,7 +43,14 @@ rem (narrowing experiments: docs/CLUSTER.md). Display ids change when the cluste
 echo Resetting the cluster navigation display size
 adb shell "id=$(dumpsys display | grep -o 'Cluster-Navi-Display., displayId [0-9]*' | head -1 | grep -o '[0-9]*$'); [ $id ] && wm size reset -d $id || echo Cluster navigation display not found, skipped"
 
-echo Done. Optional config override:
+rem A firmware update resets the Baidu map user agreement and the launcher map card asks to accept it
+echo Accepting the navigation user agreement
+adb push "%~dp0accept-navi-agreement.sh" /data/local/tmp/accept-navi-agreement.sh >nul || goto :error
+adb shell sh /data/local/tmp/accept-navi-agreement.sh || goto :error
+adb shell rm /data/local/tmp/accept-navi-agreement.sh
+
+echo Done. Reboot the head unit if the map card still asks to accept the agreement.
+echo Optional config override:
 echo   adb push config.json /storage/emulated/0/Android/data/ru.voboost.clustermedia/files/config.json
 exit /b 0
 

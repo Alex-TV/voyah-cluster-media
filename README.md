@@ -26,7 +26,9 @@ scripts\install.bat
 - grants media session access (notification listener);
 - enables the accessibility service that reads navigation app screens;
 - grants usage access (is the navigation app running);
-- resets size overrides of the cluster navigation display.
+- resets size overrides of the cluster navigation display;
+- marks the Baidu map (DuerOS) user agreement as accepted (`scripts/accept-navi-agreement.sh`, needs root adb):
+  a firmware update resets it and the launcher map card asks to accept it.
 
 ```
 adb shell cmd notification allow_listener ru.voboost.clustermedia/ru.voboost.clustermedia.media.MediaListenerService
