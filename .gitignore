@@ -49,3 +49,6 @@ models/
 # Local copy of adb used by scripts/install.bat
 scripts/*.exe
 scripts/*.dll
+
+# local session notes
+/SESSION_CONTEXT.md

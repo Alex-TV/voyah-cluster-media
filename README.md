@@ -1,4 +1,4 @@
-# Voboost Cluster Media
+# Voyah Cluster Media
 
 Shows the track playing in any media app (Yandex Music, Spotify, etc.) on the Voyah instrument cluster.
 Track data comes from the standard Android media session API; the list of apps is set in the config.
@@ -187,3 +187,14 @@ adb shell am broadcast -a ru.voboost.clustermedia.RESEND -n ru.voboost.clusterme
 adb logcat -s ClusterMediaBridge ClusterClient MediaListenerService InstrumentClusterService VoyahInstrumentCluster
 adb shell dumpsys display | findstr Cluster-
 ```
+
+## Related projects
+
+- [voyah-dock](https://github.com/Alex-TV/voyah-dock): app dock for the head unit
+- [voyah-cluster-l10n](https://github.com/Alex-TV/voyah-cluster-l10n): Russian translation of the instrument cluster
+- [voboost-script](https://github.com/Alex-TV/voboost-script): Frida agents
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE): free for noncommercial use, commercial use needs a separate permission.
+It covers the code of this project, not the firmware of the car.
